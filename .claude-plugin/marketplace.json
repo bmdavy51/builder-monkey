@@ -1,0 +1,5 @@
+{
+  "name": "builder-monkey",
+  "owner": { "name": "bmdavy51" },
+  "plugins": [{ "name": "builder-monkey", "source": "./" }]
+}
