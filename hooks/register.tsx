@@ -402,6 +402,15 @@ Output ONLY the improved prompt text, with no preamble, quotes, or explanation.`
 
 const CONCISE_NOTE = 'Answer concisely.'
 
+// What the SWARM button turns on: the person's standing request, sent with
+// each prompt, to fan the work out across parallel agents that coordinate.
+export const SWARM_NOTE = `SWARM MODE is on: the user pressed the SWARM button, which is their explicit request for multi-agent orchestration on this prompt.
+- Split the task into as many independent pieces as it genuinely divides into, and run them at the same time: parallel subagents (Agent tool, all launched in ONE message), or a Workflow when the job is big enough to need one.
+- Give each agent a tight brief: its goal, its files/area, what done looks like, and what the others are doing so they don't collide.
+- Make them coordinate: agents report findings back and you relay what one needs to another with SendMessage; for shared state, have them read and append to one shared notes file in the scratchpad.
+- Never give two agents the same files to write. Keep sequential or tiny work (a handful of tool calls) yourself rather than spawning agents for it.
+- When they finish, verify and merge their results, then give one combined answer.`
+
 // Neon gradient: violet -> hot pink -> cyan
 const STOPS: [number, number, number][] = [
   [139, 92, 246],
@@ -573,11 +582,14 @@ export const register: Register = on => {
       }
     }
 
-    // "Answer concisely", handed to the model with each prompt when the toggle is on.
-    if (e.command || e.isMeta || e.text.trim() === '' || !(await read($, concise))) {
-      return next(e)
-    }
-    return next({ ...e, context: [...(e.context ?? []), CONCISE_NOTE] })
+    // "Answer concisely" and the swarm's orders, handed to the model with each
+    // prompt while their toggles are on.
+    if (e.command || e.isMeta || e.text.trim() === '') return next(e)
+    const notes: string[] = []
+    if (await read($, swarm)) notes.push(SWARM_NOTE)
+    if (await read($, concise)) notes.push(CONCISE_NOTE)
+    if (notes.length === 0) return next(e)
+    return next({ ...e, context: [...(e.context ?? []), ...notes] })
   }).catch(($, e, next) => next(e))
 
   // Keep the rings current whenever a usage figure moves.

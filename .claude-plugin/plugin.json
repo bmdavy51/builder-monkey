@@ -1,6 +1,6 @@
 {
   "name": "builder-monkey",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A pixel builder monkey above the prompt that listens, thinks, hammers and talks along, plus Improve prompt, a Concise toggle and usage rings",
   "types": "./types/index.d.ts"
 }

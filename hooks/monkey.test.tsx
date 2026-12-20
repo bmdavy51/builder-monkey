@@ -122,6 +122,25 @@ test('Concise on hands the model "Answer concisely." with the prompt', async ($,
   expect(context).toContain('Answer concisely.')
 })
 
+test('SWARM on hands the model its orders to fan out across agents; off, nothing', async ($, on) => {
+  let context: readonly string[] = []
+  on('store.set', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('prompt.submit', (_, e) => {
+    context = e.context ?? []
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'refactor the app', wait: false, origin: { kind: 'composer' } })
+  expect(context.some(c => c.includes('SWARM MODE'))).toBe(false)
+
+  const ui = await $.ui.mount({ ...CELL, surface: 'desktop' })
+  await ui.press({ key: 'swarm' })
+  await ui.unmount()
+  await $.prompt.submit({ text: 'refactor the app', wait: false, origin: { kind: 'composer' } })
+  expect(context.some(c => c.includes('SWARM MODE') && c.includes('parallel subagents'))).toBe(true)
+})
+
 test('while Improve works a rainbow runs along the message box', async ($, on) => {
   on('state.get', ($, e, next) =>
     e.plugin === 'builder-monkey' && e.key === 'view'
