@@ -288,6 +288,58 @@ export function scene(mood: Mood): string {
   )
 }
 
+// ---------------------------------------------------------------- the swarm
+// The ULTIMATE EXTREME CRAZY SWARM: a whole crew of monkeys going off at once,
+// jumping, spinning, flipping and shaking, hats cycling through every colour,
+// hammers and sparks flying. Frantic doubles the pace while Claude works.
+
+const SWARM_MOVES = ['jump', 'spin', 'shake', 'flip'] as const
+export const SWARM_SIZE = 9
+
+export function swarmScene(isFrantic: boolean): string {
+  const pace = isFrantic ? 0.5 : 1
+  const t = (s: number) => `${(s * pace).toFixed(2)}s`
+  const style =
+    '@keyframes jump{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-12deg)}}' +
+    '@keyframes spin{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(180deg)}100%{transform:translateY(0) rotate(360deg)}}' +
+    '@keyframes shake{0%,100%{transform:translate(-2px,0) rotate(-9deg)}50%{transform:translate(2px,-3px) rotate(9deg)}}' +
+    '@keyframes flip{0%,100%{transform:scaleX(1) translateY(0)}50%{transform:scaleX(-1) translateY(-5px)}}' +
+    '@keyframes rave{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}' +
+    '@keyframes raised{0%,49%{opacity:1}50%,100%{opacity:0}}' +
+    '@keyframes struck{0%,49%{opacity:0}50%,100%{opacity:1}}' +
+    '.c{transform-box:fill-box;transform-origin:50% 60%}' +
+    `.jump{animation:jump ${t(0.5)} ease-in-out infinite}` +
+    `.spin{animation:spin ${t(0.9)} linear infinite}` +
+    `.shake{animation:shake ${t(0.22)} steps(2) infinite}` +
+    `.flip{animation:flip ${t(0.7)} steps(2) infinite}` +
+    `.rave{animation:rave ${t(1.6)} linear infinite}` +
+    `.up{animation:raised ${t(0.3)} steps(1) infinite}` +
+    `.down,.spark{animation:struck ${t(0.3)} steps(1) infinite}`
+  let crew = ''
+  for (let i = 0; i < SWARM_SIZE; i++) {
+    const move = SWARM_MOVES[(i * 3 + 1) % SWARM_MOVES.length]!
+    const delay = `animation-delay:-${((i * 0.37) % 1).toFixed(2)}s`
+    const y = i % 2 === 0 ? 0 : 3
+    crew +=
+      `<g transform="translate(${i * 20},${y})"><g class="rave" style="${delay}"><g class="c ${move}" style="${delay}">` +
+      `${SVG_BODY}<g class="up" style="${delay}">${SVG_UP}</g><g class="down" style="${delay}">${SVG_DOWN}</g>` +
+      `<g class="spark" style="${delay}">${SVG_SPARKS}</g></g></g></g>`
+  }
+  const width = (SWARM_SIZE - 1) * 20 + W
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -10 ${width} ${H + 13}" shape-rendering="crispEdges">` +
+    `<style>${style}</style>${crew}</svg>`
+  )
+}
+
+/** The terminal's swarm: monkeys side by side, each at its own beat. */
+export function swarmRows(f: number, count: number): Run[][] {
+  const crew = Array.from({ length: count }, (_: unknown, i: number) =>
+    toRows(compose(i % 3 === 1 ? 'talking' : 'working', f + i)),
+  )
+  return crew[0]!.map((_, y) => crew.flatMap(rows => rows[y] ?? []))
+}
+
 // ---------------------------------------------------------------- the words
 
 const LABEL: Record<Mood, string> = {
@@ -338,6 +390,7 @@ const draft = atom({ plugin: 'builder-monkey', key: 'draft' } as const, '')
 const concise = atom({ plugin: 'builder-monkey', key: 'concise' } as const, false)
 const rings = atom({ plugin: 'builder-monkey', key: 'rings' } as const, [] as Ring[])
 const bounce = atom({ plugin: 'builder-monkey', key: 'bounce' } as const, 0)
+const swarm = atom({ plugin: 'builder-monkey', key: 'swarm' } as const, false)
 
 const SYSTEM = `You rewrite a user's draft prompt (written for an AI coding/assistant) into a better prompt.
 Rules:
@@ -452,6 +505,10 @@ export const register: Register = on => {
       description: 'Show or hide the builder monkey',
     })
     await $.command.register({
+      name: 'swarm',
+      description: 'Unleash (or cage) the ULTIMATE EXTREME CRAZY SWARM of builder monkeys',
+    })
+    await $.command.register({
       name: 'monkey-check',
       description: 'Say whether the app has asked the builder monkey to draw',
     })
@@ -460,12 +517,18 @@ export const register: Register = on => {
 
     const saved = await $.store.get('concise')
     await update($, concise, () => saved === true)
+    const swarming = await $.store.get('swarm')
+    await update($, swarm, () => swarming === true)
     const usage = await $.session.usage()
     await update($, rings, () => toRings(usage.rateLimits, usage.context))
 
     timer?.cancel()
     timer = $.clock.every(250, async () => {
       tick = (tick + 1) % 1_000_000
+      if (await read($, swarm)) {
+        await update($, frame, () => tick)
+        return
+      }
       const s = await read($, call)
       if (s.hidden) return
       const now = look(s.mood, tick)
@@ -482,6 +545,12 @@ export const register: Register = on => {
     const s = await update($, call, (now): CallState => ({ ...now, hidden: !now.hidden }))
 
     return { text: s.hidden ? 'The builder monkey is on smoko (hidden). /monkey brings it back.' : 'The builder monkey is back on site.' }
+  })
+
+  on('command.run', { command: 'swarm' }, async $ => {
+    const isOn = await update($, swarm, now => !now)
+    await $.store.set('swarm', isOn)
+    return { text: isOn ? '🐒🐒🐒 ULTIMATE EXTREME CRAZY SWARM UNLEASHED 🐒🐒🐒 (/swarm to cage them)' : 'The swarm is back in its cage.' }
   })
 
   on('command.run', { command: 'monkey-check' }, async $ => {
@@ -607,6 +676,7 @@ export const register: Register = on => {
     const isConcise = await read($, concise)
     const ringList = await read($, rings)
     const bouncing = await read($, bounce)
+    const isSwarm = await read($, swarm)
 
     // Every letter its own color, left to right across the gradient.
     const glow = (label: string) => {
@@ -656,6 +726,21 @@ export const register: Register = on => {
       await $.store.set('concise', isOn)
       $.ui.toast(isOn ? 'Concise mode on: Claude will answer briefly.' : 'Concise mode off.')
     }
+
+    const toggleSwarm = async () => {
+      const isOn = await update($, swarm, now => !now)
+      await $.store.set('swarm', isOn)
+      $.ui.toast(isOn ? '🐒 ULTIMATE EXTREME CRAZY SWARM UNLEASHED' : 'The swarm is back in its cage.')
+    }
+
+    const swarmButton = (
+      <Button key="swarm" plain onPress={toggleSwarm}>
+        <Text size="footnote" weight="medium" hover={{ scope: 'swarm', underline: true }}>
+          <Text>🐒 </Text>
+          {isSwarm ? <Text dimColor>Cage swarm</Text> : glow('SWARM')}
+        </Text>
+      </Button>
+    )
 
     const SEP = <Text dimColor size="footnote">·</Text>
 
@@ -730,6 +815,7 @@ export const register: Register = on => {
             ✦ Improving…
           </Text>,
           conciseToggle,
+          swarmButton,
         ])
       } else if (current.kind === 'ready') {
         tools = (
@@ -757,6 +843,7 @@ export const register: Register = on => {
                 </Text>
               </Button>,
               conciseToggle,
+              swarmButton,
             ])}
           </Box>
         )
@@ -767,13 +854,14 @@ export const register: Register = on => {
           </Text>,
           improveButton('Retry'),
           conciseToggle,
+          swarmButton,
         ])
       } else {
-        tools = row([improveButton('Improve prompt'), conciseToggle])
+        tools = row([improveButton('Improve prompt'), conciseToggle, swarmButton])
       }
     }
 
-    if (s.hidden && tools === null) return next(e)
+    if (s.hidden && tools === null && !isSwarm) return next(e)
 
     // ---- The monkey.
 
@@ -857,9 +945,45 @@ export const register: Register = on => {
         )
     }
 
+    // The swarm, across the whole band above everything else.
+    let swarmRow: RenderChildren = null
+    if (isSwarm) {
+      const title = (
+        <Text key="swarm-title" bold>
+          {glow('🐒 ULTIMATE EXTREME CRAZY SWARM 🐒')}
+        </Text>
+      )
+      if (e.surface !== 'terminal' && 'Svg' in els) {
+        swarmRow = (
+          <Box key="swarm-row" width="100%" flexDirection="column" alignItems="center">
+            {title}
+            <els.Svg source={swarmScene(e.props.isWorking)} alt="The ULTIMATE EXTREME CRAZY SWARM" height={90} isInteractive />
+          </Box>
+        )
+      } else {
+        const f = await read($, frame)
+        const count = Math.max(1, Math.min(6, Math.floor(((e.props.bodyColumns || 60) - 2) / W)))
+        swarmRow = (
+          <Box key="swarm-row" width="100%" flexDirection="column">
+            {title}
+            {swarmRows(f, count).map(runs => (
+              <Text wrap="clip">
+                {runs.map(run => (
+                  <Text {...(run.color ? { color: run.color } : {})} {...(run.background ? { backgroundColor: run.background } : {})}>
+                    {run.text}
+                  </Text>
+                ))}
+              </Text>
+            ))}
+          </Box>
+        )
+      }
+    }
+
     // Improver and usage on the left, the monkey at the right end.
     return (
       <Box width="100%" flexDirection="column">
+        {swarmRow}
         <Box width="100%" flexDirection="row" alignItems="flex-end" gap={2}>
           <Box key="tools" flexDirection="column" flexGrow={1} flexShrink={1}>
             {tools}

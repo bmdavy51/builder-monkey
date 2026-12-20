@@ -168,3 +168,30 @@ test('the terminal keeps the ● / ○ Concise glyph', async $ => {
   expect((await ui.find({ type: 'Text', text: /Concise/ }))?.text).toBe('○ Concise')
   await ui.unmount()
 })
+
+test('pressing SWARM unleashes the ULTIMATE EXTREME CRAZY SWARM, and again cages it', async ($, on) => {
+  on('store.set', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...CELL, surface: 'desktop' })
+  expect(await ui.find({ key: 'swarm-row' })).toBeUndefined()
+
+  await ui.press({ key: 'swarm' })
+  expect(await ui.find({ key: 'swarm-row' })).toBeDefined()
+  const svgs = await ui.findAll({ type: 'Svg' })
+  expect(svgs.some(s => String(s.props.source ?? '').includes('@keyframes rave'))).toBe(true)
+
+  await ui.press({ key: 'swarm' })
+  expect(await ui.find({ key: 'swarm-row' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the terminal swarm is a row of half-block monkeys', async ($, on) => {
+  on('store.set', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  const ui = await $.ui.mount({ ...CELL, surface: 'terminal' })
+  await ui.press({ key: 'swarm' })
+  expect(await ui.find({ key: 'swarm-row' })).toBeDefined()
+  expect(await ui.find({ type: 'Svg' })).toBeUndefined()
+  await ui.unmount()
+})

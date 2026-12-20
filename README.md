@@ -8,7 +8,9 @@ The same row also has:
 - **Concise**: a toggle that asks Claude to answer briefly. Its dot bounces when pressed.
 - **Usage rings**: how much of your 5-hour, weekly and context limits is left.
 
-`/monkey` hides or shows the monkey.
+- **🐒 SWARM**: unleashes the ULTIMATE EXTREME CRAZY SWARM, a whole crew of monkeys jumping, spinning, flipping and shaking across the band, hats cycling through every colour, going twice as fast while Claude works. Press again (or `/swarm`) to cage them.
+
+`/monkey` hides or shows the monkey. `/swarm` toggles the swarm.
 
 ## Install
 

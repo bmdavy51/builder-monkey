@@ -42,6 +42,8 @@ declare module 'claude-code' {
       rings: Ring[]
       /** Non-zero while the Concise dot bounces: which press it bounces for. */
       bounce: number
+      /** The ULTIMATE EXTREME CRAZY SWARM, on or off. */
+      swarm: boolean
     }
   }
 }
